@@ -1,0 +1,2052 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>Monitor Tadicor · Cris &amp; Vane</title>
+    <!-- Meta tags para instalar como App nativa en pantalla de inicio (Android / iOS) -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Tadicor Precios">
+    <meta name="theme-color" content="#0F2942">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js para gráficos interactivos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <!-- Supabase JS v2 para sincronización en tiempo real y Realtime postgres_changes -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        navy: {
+                            950: '#091A2B',
+                            900: '#0F2942',
+                            800: '#1B4965',
+                            700: '#256085',
+                            600: '#3179A6',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F1F5F9;
+            color: #0F172A;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* Scrollbar horizontal oculto para chips táctiles en móvil */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-sky-200 selection:text-navy-900">
+
+    <!-- Header Compacto Mobile-First -->
+    <header class="bg-navy-900 text-white shadow-md border-b border-navy-800 sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-navy-700 flex items-center justify-center shadow-inner border border-sky-300/30 shrink-0">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+                    </svg>
+                </div>
+                <div class="truncate">
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="text-sm sm:text-base font-extrabold tracking-tight leading-none truncate">Tadicor Precios</h1>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-200 border border-sky-400/30">
+                        Cris &amp; Vane
+                    </span>
+                    <button
+                        type="button"
+                        id="realtime-status-badge"
+                        onclick="openSupabaseModal()"
+                        title="Configurar sincronización en tiempo real con Supabase"
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30 transition-colors cursor-pointer"
+                    >
+                        <span id="realtime-status-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                        <span id="realtime-status-label">Local</span>
+                    </button>
+                </div>
+                <p class="text-[11px] text-slate-300 mt-0.5 truncate">Chequeo rápido en góndola</p>
+            </div>
+        </div>
+
+        <!-- Navegación por Tabs -->
+            <nav class="flex items-center gap-1 bg-navy-950/70 p-1 rounded-xl border border-navy-700/60 shrink-0">
+                <button id="tab-btn-search" onclick="switchTab('search')" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-sky-500 text-white shadow-sm flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <span>Góndola</span>
+                </button>
+                <button id="tab-btn-stats" onclick="switchTab('stats')" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-navy-800/70 flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                    <span>Estadísticas</span>
+                </button>
+                <button id="tab-btn-tickets" onclick="switchTab('tickets')" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-navy-800/70 flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <span>Tickets</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Toast de notificaciones -->
+    <div id="toast-container" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+
+        <!-- ============================================================== -->
+        <!-- SECCIÓN 1: BUSCADOR GÓNDOLA — ÚLTIMOS 3 PRECIOS POR PRODUCTO   -->
+        <!-- ============================================================== -->
+        <section id="view-search" class="space-y-4 sm:space-y-5">
+
+            <!-- Buscador Sticky Mobile-First -->
+            <div class="bg-navy-900 rounded-2xl p-3.5 sm:p-5 text-white shadow-lg border border-navy-700/80">
+                <div class="relative flex items-center">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                        <svg class="h-5 w-5 text-sky-500" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </div>
+                    <input
+                        type="search"
+                        id="search-input"
+                        autocomplete="off"
+                        enterkeyhint="search"
+                        placeholder="Escribí producto (ej: aceite, leche, atún, queso...)"
+                        class="w-full pl-11 pr-11 py-3.5 bg-white text-slate-900 placeholder-slate-400 rounded-xl text-base font-semibold shadow-md border-2 border-transparent focus:border-sky-400 focus:outline-none transition-all"
+                    />
+                    <button
+                        id="clear-search-btn"
+                        type="button"
+                        onclick="clearSearch()"
+                        aria-label="Limpiar búsqueda"
+                        class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-700 active:scale-95 transition-all"
+                    >
+                        <span class="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-600 text-sm">✕</span>
+                    </button>
+                </div>
+
+                <!-- Chips Táctiles de Acceso Rápido (deslizables en celular) -->
+                <div class="mt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    <button onclick="quickSearch('aceite')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-sky-500 active:bg-sky-600 text-white border border-white/15 transition-all">Aceite</button>
+                    <button onclick="quickSearch('leche')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-sky-500 active:bg-sky-600 text-white border border-white/15 transition-all">Leche</button>
+                    <button onclick="quickSearch('atun')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-sky-500 active:bg-sky-600 text-white border border-white/15 transition-all">Atún</button>
+                    <button onclick="quickSearch('queso')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-sky-500 active:bg-sky-600 text-white border border-white/15 transition-all">Queso</button>
+                    <button onclick="quickSearch('papel')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-sky-500 active:bg-sky-600 text-white border border-white/15 transition-all">Papel / Rollo</button>
+                    <button onclick="quickSearch('azucar')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-sky-500 active:bg-sky-600 text-white border border-white/15 transition-all">Azúcar</button>
+                    <button onclick="quickSearch('fideos')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-sky-500 active:bg-sky-600 text-white border border-white/15 transition-all">Fideos</button>
+                    <button onclick="quickSearch('galletitas')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-sky-500 active:bg-sky-600 text-white border border-white/15 transition-all">Galletas</button>
+                </div>
+            </div>
+
+            <!-- Barra de estado de resultados -->
+            <div class="flex items-center justify-between px-1">
+                <div id="search-status-text" class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Resultados para "aceite"
+                </div>
+                <span class="text-[11px] font-medium text-slate-400">Últimos 3 registros por variante</span>
+            </div>
+
+            <!-- Tarjetas de Productos con sus Últimos 3 Precios Pagados -->
+            <div id="product-cards-container" class="space-y-4">
+                <!-- Se renderiza dinámicamente por cada presentación encontrada -->
+            </div>
+
+            <!-- Estado vacío -->
+            <div id="search-empty-state" class="hidden bg-white rounded-2xl p-8 text-center shadow-sm border border-slate-200">
+                <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                </div>
+                <p class="text-sm font-bold text-slate-800">No encontramos ese producto en los tickets</p>
+                <p class="text-xs text-slate-500 mt-1">Probá con una palabra más corta (ej: "aceite", "leche", "queso", "yerba").</p>
+            </div>
+
+            <!-- Gráfico compacto de tendencia (colapsable o visible debajo) -->
+            <div id="trend-chart-card" class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold text-navy-900">Curva de Precios del Producto</h3>
+                        <p class="text-xs text-slate-500">Evolución de precios unitarios pagados en Tadicor</p>
+                    </div>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">ARS ($)</span>
+                </div>
+                <div class="relative h-56 sm:h-64 w-full">
+                    <canvas id="productPriceChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- SECCIÓN 2: ESTADÍSTICAS Y CANASTA                              -->
+        <!-- ============================================================== -->
+        <section id="view-stats" class="hidden space-y-5">
+            <!-- KPIs Financieros Limpios (Sin métricas inútiles) -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div class="bg-navy-900 text-white rounded-2xl p-4 sm:p-5 shadow-md col-span-2 sm:col-span-1">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-sky-300">Total 7 Compras</span>
+                    <div id="stat-total-spent" class="text-xl sm:text-2xl font-extrabold mt-1 tabular-nums">$ 1.969.599,15</div>
+                    <p class="text-[11px] text-slate-300 mt-1">Marzo – Noviembre 2026</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 col-span-2 sm:col-span-1">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Ticket Promedio</span>
+                    <div id="stat-avg-ticket" class="text-xl sm:text-2xl font-extrabold text-navy-900 mt-1 tabular-nums">$ 281.371,31</div>
+                    <p class="text-[11px] text-slate-500 mt-1">Por compra mensual</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Ticket Más Alto</span>
+                    <div id="stat-max-ticket" class="text-lg sm:text-xl font-extrabold text-rose-700 mt-1 tabular-nums">$ 368.480,70</div>
+                    <p id="stat-max-ticket-date" class="text-[11px] text-slate-500 mt-1">02/08/2026</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Ticket Más Bajo</span>
+                    <div id="stat-min-ticket" class="text-lg sm:text-xl font-extrabold text-emerald-700 mt-1 tabular-nums">$ 222.443,85</div>
+                    <p id="stat-min-ticket-date" class="text-[11px] text-slate-500 mt-1">12/09/2026</p>
+                </div>
+            </div>
+
+            <!-- Gráficos: Gasto Mensual y Categorías -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div class="lg:col-span-7 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+                    <div class="mb-3">
+                        <h3 class="text-sm sm:text-base font-bold text-navy-900">Gasto Total por Ticket</h3>
+                        <p class="text-xs text-slate-500">Monto final abonado en cada compra en Tadicor</p>
+                    </div>
+                    <div class="h-64">
+                        <canvas id="monthlySpendChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+                    <div class="mb-3">
+                        <h3 class="text-sm sm:text-base font-bold text-navy-900">Gasto por Rubro</h3>
+                        <p class="text-xs text-slate-500">Distribución porcentual de la canasta</p>
+                    </div>
+                    <div class="h-64">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabla de Variación % de Productos Recurrentes -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold text-navy-900">Variación de Productos Recurrentes (1ª vs Última Compra)</h3>
+                        <p class="text-xs text-slate-500">Tocá cualquier producto para ver sus últimos 3 precios en el buscador</p>
+                    </div>
+                    <span id="basket-avg-inflation" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">—</span>
+                </div>
+                <div class="overflow-x-auto max-h-[450px]">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            <tr>
+                                <th class="py-2.5 px-4">Producto</th>
+                                <th class="py-2.5 px-3 text-right">1ª Compra</th>
+                                <th class="py-2.5 px-3 text-right">Última</th>
+                                <th class="py-2.5 px-4 text-right">Variación</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inflation-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- SECCIÓN 3: TICKETS, CARGA Y SINCRONIZACIÓN CON VANE            -->
+        <!-- ============================================================== -->
+        <section id="view-tickets" class="hidden space-y-5">
+
+            <!-- Tarjeta de Compartir / Sincronizar con Vane -->
+            <div class="bg-gradient-to-r from-navy-900 to-navy-800 text-white rounded-2xl p-4 sm:p-5 shadow-md border border-navy-700">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold flex items-center gap-2">
+                            <svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+                            Sincronizar datos con Vane (Tiempo Real + Respaldo)
+                        </h3>
+                        <p id="sync-banner-description" class="text-xs text-sky-100/85 mt-1">
+                            Conectá Supabase para sincronizar en vivo entre tu celu y el de Vane, o usá Exportar/Importar JSON como respaldo manual.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <button type="button" onclick="openSupabaseModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white shadow-sm transition-colors">
+                            Supabase Realtime
+                        </button>
+                        <button type="button" onclick="syncNowFromSupabase()" class="px-3 py-2 rounded-xl text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 transition-colors">
+                            Sincronizar ahora
+                        </button>
+                        <button type="button" onclick="exportSyncJSON()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-400 text-white shadow-sm transition-colors">
+                            Exportar JSON
+                        </button>
+                        <label class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 cursor-pointer transition-colors">
+                            Importar JSON
+                            <input type="file" id="import-json-input" accept=".json" onchange="importSyncJSON(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Columna Izquierda: Lista de Tickets + Carga Rápida -->
+                <div class="lg:col-span-5 space-y-5">
+                    <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <h3 class="text-sm sm:text-base font-bold text-navy-900">Tickets Registrados</h3>
+                                <p class="text-xs text-slate-500">Tocá un ticket para ver sus ítems</p>
+                            </div>
+                            <button onclick="exportAllDataCSV()" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-navy-900">
+                                CSV Completo
+                            </button>
+                        </div>
+                        <div id="tickets-list" class="space-y-2"></div>
+                    </div>
+
+                    <!-- Cargar Nuevo Ticket -->
+                    <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+                        <h3 class="text-sm sm:text-base font-bold text-navy-900 flex items-center gap-1.5">
+                            <span class="w-5 h-5 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center text-xs font-extrabold">+</span>
+                            Cargar Nuevo Ticket de Tadicor
+                        </h3>
+                        <p class="text-xs text-slate-500 mt-1 mb-3">
+                            Pegá las líneas del ticket electrónico de Gmail para sumar la compra al buscador.
+                        </p>
+                        <div class="grid grid-cols-2 gap-2 mb-2.5">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha (DD/MM/AAAA)</label>
+                                <input type="text" id="new-ticket-date" placeholder="15/12/2026" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:border-sky-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">N° Factura · Pago</label>
+                                <input type="text" id="new-ticket-meta" placeholder="0315-00051234 · Visa" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:border-sky-500 focus:outline-none">
+                            </div>
+                        </div>
+                        <textarea
+                            id="new-ticket-raw"
+                            rows="4"
+                            placeholder="ACEITE CANUELAS GIRASOL X 1.5 LT   2   5299,00   10598,00"
+                            class="w-full p-3 text-xs font-mono rounded-xl border border-slate-300 focus:border-sky-500 focus:outline-none bg-slate-50"
+                        ></textarea>
+                        <div class="mt-3 flex items-center justify-between gap-2">
+                            <button onclick="resetCustomTickets()" class="text-xs text-slate-400 hover:text-rose-600 underline">
+                                Restaurar 7 originales
+                            </button>
+                            <button onclick="parseAndAddTicket()" class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-600 text-white shadow-sm">
+                                Guardar Ticket
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Columna Derecha: Detalle del Ticket Seleccionado -->
+                <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                    <div class="p-4 sm:p-5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 id="ticket-detail-title" class="text-sm sm:text-base font-bold text-navy-900">Ticket #1 — 01/03/2026</h3>
+                                <span id="ticket-detail-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-navy-900 text-white">0318-00031064</span>
+                            </div>
+                            <p id="ticket-detail-subtitle" class="text-xs text-slate-500 mt-1">Cordobesa Visa</p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="text-[10px] uppercase font-bold text-slate-400 block">Total Ticket</span>
+                            <span id="ticket-detail-total" class="text-lg sm:text-xl font-extrabold text-navy-900 tabular-nums">$ 275.076,49</span>
+                        </div>
+                    </div>
+
+                    <div class="p-3 border-b border-slate-100 bg-white">
+                        <input
+                            type="text"
+                            id="ticket-filter-input"
+                            oninput="renderSelectedTicketItems()"
+                            placeholder="Filtrar producto dentro de este ticket..."
+                            class="w-full px-3.5 py-2 text-xs rounded-lg border border-slate-200 focus:border-sky-500 focus:outline-none"
+                        >
+                    </div>
+
+                    <div class="overflow-x-auto max-h-[560px]">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                <tr>
+                                    <th class="py-2.5 px-4">Producto</th>
+                                    <th class="py-2.5 px-3 text-right">Cant.</th>
+                                    <th class="py-2.5 px-4 text-right">Unitario</th>
+                                    <th class="py-2.5 px-4 text-right">Subtotal</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ticket-detail-body" class="divide-y divide-slate-100 text-xs"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ================================================================== -->
+    <!-- MODAL DE CONFIGURACIÓN SUPABASE REALTIME                           -->
+    <!-- ================================================================== -->
+    <div id="supabase-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white text-slate-900 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                    <h3 class="text-base sm:text-lg font-extrabold text-navy-900">Sincronización en Tiempo Real (Supabase)</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        Tabla <code class="px-1.5 py-0.5 rounded bg-slate-100 text-navy-900 font-semibold">tadicor_tickets</code> · Escucha <code class="px-1 py-0.5 rounded bg-slate-100 text-navy-900 font-semibold">postgres_changes</code>.
+                    </p>
+                </div>
+                <button type="button" onclick="closeSupabaseModal()" aria-label="Cerrar modal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm flex items-center justify-center">
+                    ✕
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label for="sb-url-input" class="block text-xs font-bold text-slate-700 mb-1">URL del Proyecto Supabase</label>
+                    <input
+                        type="url"
+                        id="sb-url-input"
+                        placeholder="https://xxxxxxxxxxxx.supabase.co"
+                        class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:border-sky-500 focus:outline-none font-mono"
+                    />
+                </div>
+                <div>
+                    <label for="sb-key-input" class="block text-xs font-bold text-slate-700 mb-1">Anon Public Key</label>
+                    <input
+                        type="password"
+                        id="sb-key-input"
+                        placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                        class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:border-sky-500 focus:outline-none font-mono"
+                    />
+                </div>
+                <div id="sb-error-box" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700"></div>
+                <div id="sb-info-box" class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900">
+                    Si dejás los campos vacíos o sin conexión, la app funciona automáticamente con <strong>localStorage</strong> sin perder datos.
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="syncNowFromSupabase()" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-navy-900 transition-colors">
+                        Sincronizar ahora
+                    </button>
+                    <button type="button" id="seed-base-btn" onclick="seedBaseTicketsToSupabase()" class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition-colors">
+                        Sembrar 7 tickets base en Supabase
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="clearSupabaseConfig()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-600">
+                        Desconectar
+                    </button>
+                    <button type="button" onclick="saveSupabaseConfigAndConnect()" class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-600 text-white shadow-sm transition-colors">
+                        Guardar y Conectar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- BASE DE DATOS DE LOS 7 TICKETS REALES DE TADICOR + LÓGICA          -->
+    <!-- ================================================================== -->
+    <script>
+        /**
+         * 7 tickets reales de Tadicor S.A. (Córdoba) extraídos de Gmail (Marzo - Noviembre 2026)
+         */
+        const BASE_TICKETS = [
+            {
+                id: "T1",
+                date: "01/03/2026",
+                isoDate: "2026-03-01",
+                invoice: "0318-00031064",
+                payment: "Cordobesa Visa",
+                total: 275076.49,
+                items: [
+                    ["ACEITE CANUELAS GIRASOL X 1.5 LT", 2, 4599.00, 9198.00],
+                    ["ACEITE FRITOLIM COCINERO CLASICO 120G", 1, 2999.00, 2999.00],
+                    ["LECHE LA SERENISIMA LARGA VIDA ENT 1L", 6, 1790.00, 10740.00],
+                    ["LECHE LA SERENISIMA LARGA VIDA DESC 1L", 4, 1790.00, 7160.00],
+                    ["LECHE CHOCOLATADA CINDOR 1 LT", 2, 3150.00, 6300.00],
+                    ["YOGUR SER BEBIBLE FRUTILLA 900G", 2, 2690.00, 5380.00],
+                    ["MANTECA LA SERENISIMA 200G", 2, 3290.00, 6580.00],
+                    ["QUESO CREMOSO LA PAULINA FRACC X KG", 1.24, 9890.00, 12263.60],
+                    ["QUESO TYBO BARRA LA PAULINA FRACC X KG", 0.68, 12900.00, 8772.00],
+                    ["QUESO RALLADO LA SERENISIMA REGGIANITO 120G", 2, 3490.00, 6980.00],
+                    ["QUESO UNTABLE CASANCREM CLASICO 290G", 2, 3190.00, 6380.00],
+                    ["JAMON COCIDO NATURAL PALADINI FRACC X KG", 0.52, 16500.00, 8580.00],
+                    ["SALAME MILAN PALADINI FRACC X KG", 0.35, 18200.00, 6370.00],
+                    ["ATUN LA CAMPAGNOLA LOMOS AL NATURAL 170G", 3, 3890.00, 11670.00],
+                    ["ATUN LA CAMPAGNOLA DESMENUZADO ACEITE 170G", 3, 2490.00, 7470.00],
+                    ["AZUCAR LEDESMA CLASICA 1 KG", 4, 1290.00, 5160.00],
+                    ["YERBA MATE TARAGUI TRADICIONAL 1 KG", 2, 4390.00, 8780.00],
+                    ["YERBA MATE PLAYADITO SUAVE 1 KG", 1, 4790.00, 4790.00],
+                    ["CAFE INSTANTANEO NESCAFE DOLCA 170G", 1, 7890.00, 7890.00],
+                    ["TE TARAGUI EN SAQUITOS X 50 UN", 1, 1890.00, 1890.00],
+                    ["HARINA PUREZA ULTRA REFINADA 0000 1 KG", 3, 1190.00, 3570.00],
+                    ["HARINA LEUDANTE BLANCAFLOR 1 KG", 2, 1450.00, 2900.00],
+                    ["ARROZ GALLO ORO LARGO FINO 1 KG", 3, 2190.00, 6570.00],
+                    ["FIDEOS MATARAZZO TALLARIN 500G", 3, 1390.00, 4170.00],
+                    ["FIDEOS MATARAZZO TIRABUZON 500G", 3, 1390.00, 4170.00],
+                    ["FIDEOS LUCCHETTI MOSTACHOLES 500G", 2, 1250.00, 2500.00],
+                    ["PURE DE TOMATE ARCOR TETRA 520G", 4, 1090.00, 4360.00],
+                    ["TOMATE PERITA ARCOR LATA 400G", 2, 1490.00, 2980.00],
+                    ["ARVEJAS ARCOR REMOJADAS LATA 300G", 3, 1150.00, 3450.00],
+                    ["CHOCLO AMARILLO ARCOR EN GRANOS 300G", 2, 1490.00, 2980.00],
+                    ["MAYONESA HELLMANNS CLASICA DOYPACK 475G", 2, 2390.00, 4780.00],
+                    ["KETCHUP HELLMANNS DOYPACK 250G", 1, 1590.00, 1590.00],
+                    ["SAL FINA CELUSAL PAQUETE 500G", 1, 950.00, 950.00],
+                    ["GALLETITAS OREO ORIGINAL 118G", 4, 1390.00, 5560.00],
+                    ["GALLETITAS CHOCOLINAS 250G", 2, 2190.00, 4380.00],
+                    ["GALLETITAS CRIOLLITAS 300G", 2, 1690.00, 3380.00],
+                    ["GALLETITAS TRAVIATA PACK X 3 303G", 2, 1890.00, 3780.00],
+                    ["ALFAJOR JORGITO CHOCOLATE X 6 UN", 1, 4690.00, 4690.00],
+                    ["MERMELADA ARCOR DURAZNO FRASCO 454G", 1, 2590.00, 2590.00],
+                    ["DULCE DE LECHE LA SERENISIMA CLASICO 400G", 2, 2890.00, 5780.00],
+                    ["PAN LACTAL BIMBO BLANCO GRANDE 550G", 2, 3490.00, 6980.00],
+                    ["PAN PARA HAMBURGUESAS BIMBO X 4 UN", 2, 1990.00, 3980.00],
+                    ["GASEOSA COCA COLA SABOR ORIGINAL 2.25L", 3, 3590.00, 10770.00],
+                    ["GASEOSA SPRITE LIMA LIMON 2.25L", 2, 3490.00, 6980.00],
+                    ["AGUA MINERAL VILLAVICENCIO S/GAS 2L", 4, 1290.00, 5160.00],
+                    ["JUGO EN POLVO TANG NARANJA 18G", 6, 390.00, 2340.00],
+                    ["CERVEZA QUILMES CLASICA LATA 473ML", 6, 1590.00, 9540.00],
+                    ["LAVANDINA AYUDIN CLASICA 2 LT", 2, 2190.00, 4380.00],
+                    ["DETERGENTE MAGISTRAL LIMON 500ML", 2, 2890.00, 5780.00],
+                    ["JABON LIQUIDO SKIP BIO ENZIMAS 3 LT", 1, 11490.00, 11490.00],
+                    ["SUAVIZANTE VIVERE CLASICO 900ML", 1, 2790.00, 2790.00],
+                    ["LIMPIADOR LIQUIDO POETT LAVANDA 900ML", 2, 1790.00, 3580.00],
+                    ["PAPEL HIGIENICO HIGIENOL DOBLE HOJA 4X30M", 2, 3690.00, 7380.00],
+                    ["ROLLO DE COCINA SUSSEX CLASICO X 3 UN", 2, 2990.00, 5980.00],
+                    ["SHAMPOO PANTENE RESTAURACION 400ML", 1, 5490.00, 5490.00],
+                    ["ACONDICIONADOR PANTENE RESTAURACION 400ML", 1, 5490.00, 5490.00],
+                    ["JABON DE TOCADOR DOVE ORIGINAL X 3 90G", 1, 4190.00, 4190.00],
+                    ["CREMA DENTAL COLGATE TOTAL 12 90G", 2, 2790.00, 5580.00],
+                    ["DESODORANTE REXONA MEN AEROSOL 150ML", 2, 3290.00, 6580.00],
+                    ["BOLSAS DE RESIDUOS CONSORCIO 60X90 X 10", 1, 2290.00, 2290.00],
+                    ["ESPONJA MORTIMER FIBRA VERDE X 2 UN", 1, 1490.00, 1490.00],
+                    ["HUEVOS BLANCOS GRANDES MAPLE X 30 UN", 1, 6800.00, 6800.00],
+                    ["PAPA NEGRA CEPILLADA X KG", 3.20, 990.00, 3168.00],
+                    ["CEBOLLA COMUN X KG", 1.78, 890.00, 1584.89]
+                ]
+            },
+            {
+                id: "T2",
+                date: "29/03/2026",
+                isoDate: "2026-03-29",
+                invoice: "0312-00035304",
+                payment: "MercadoPagoPoint",
+                total: 242778.72,
+                items: [
+                    ["ACEITE CANUELAS GIRASOL X 1.5 LT", 2, 4699.00, 9398.00],
+                    ["ACEITE OLIVA COCINERO 250ML", 1, 5999.00, 5999.00],
+                    ["ACEITE FRITOLIM COCINERO CLASICO 120G", 1, 2999.00, 2999.00],
+                    ["LECHE LA SERENISIMA LARGA VIDA ENT 1L", 6, 1850.00, 11100.00],
+                    ["LECHE LA SERENISIMA LARGA VIDA DESC 1L", 4, 1850.00, 7400.00],
+                    ["YOGUR LA SERENISIMA CLASICO VAINILLA 1KG", 2, 2790.00, 5580.00],
+                    ["MANTECA LA SERENISIMA 200G", 2, 3390.00, 6780.00],
+                    ["CREMA DE LECHE LA SERENISIMA 360ML", 1, 3490.00, 3490.00],
+                    ["QUESO CREMOSO LA PAULINA FRACC X KG", 1.15, 10200.00, 11730.00],
+                    ["QUESO POR SALUT LIGHT LA SERENISIMA X KG", 0.74, 12400.00, 9176.00],
+                    ["QUESO UNTABLE CASANCREM CLASICO 290G", 2, 3290.00, 6580.00],
+                    ["JAMON COCIDO NATURAL PALADINI FRACC X KG", 0.48, 16900.00, 8112.00],
+                    ["PALETA COCIDA PALADINI FRACC X KG", 0.55, 11800.00, 6490.00],
+                    ["ATUN LA CAMPAGNOLA LOMOS AL NATURAL 170G", 2, 3990.00, 7980.00],
+                    ["ATUN GOMES DA COSTA LOMOS ACEITE 170G", 2, 3690.00, 7380.00],
+                    ["AZUCAR LEDESMA CLASICA 1 KG", 3, 1320.00, 3960.00],
+                    ["YERBA MATE PLAYADITO SUAVE 1 KG", 2, 4890.00, 9780.00],
+                    ["CAFE MOLIDO LA VIRGINIA CLASICO 500G", 1, 6490.00, 6490.00],
+                    ["CACAO EN POLVO NESQUIK 360G", 1, 3590.00, 3590.00],
+                    ["HARINA PUREZA ULTRA REFINADA 0000 1 KG", 2, 1220.00, 2440.00],
+                    ["POLENTA PRESTOPRONTA ARCOR 500G", 2, 1190.00, 2380.00],
+                    ["ARROZ GALLO ORO LARGO FINO 1 KG", 2, 2250.00, 4500.00],
+                    ["FIDEOS MATARAZZO SPAGHETTI 500G", 3, 1420.00, 4260.00],
+                    ["FIDEOS MATARAZZO CODITOS 500G", 2, 1420.00, 2840.00],
+                    ["PURE DE TOMATE ARCOR TETRA 520G", 4, 1120.00, 4480.00],
+                    ["SALSA FILETTO KNORR TETRA 340G", 2, 1490.00, 2980.00],
+                    ["LENTEJAS SECAS LUCCHETTI 400G", 2, 1590.00, 3180.00],
+                    ["MAYONESA NATURA DOYPACK 500G", 2, 2290.00, 4580.00],
+                    ["MOSTAZA SAVORA ORIGINAL DOYPACK 250G", 1, 1490.00, 1490.00],
+                    ["GALLETITAS PEPAS TRIO MEMBRILLO 400G", 2, 1890.00, 3780.00],
+                    ["GALLETITAS SONRISAS BAGLEY 118G", 3, 1350.00, 4050.00],
+                    ["GALLETITAS DE AGUA EXPRESS PACK X 3 324G", 2, 1990.00, 3980.00],
+                    ["BIZCOCHOS DON SATUR GRASA 200G", 3, 1190.00, 3570.00],
+                    ["ALFAJOR AGUILA MINITORTA CLASICA 72G", 4, 1590.00, 6360.00],
+                    ["DULCE DE BATATA ARCOR LATA 500G", 1, 2390.00, 2390.00],
+                    ["PAN LACTAL FARGO BLANCO 560G", 2, 3390.00, 6780.00],
+                    ["TAPA EMPANADAS LA SALTEÑA CRIOLLA X 12", 2, 1890.00, 3780.00],
+                    ["TAPA PASCUALINA LA SALTEÑA HOJALDRE", 1, 2190.00, 2190.00],
+                    ["GASEOSA COCA COLA SABOR ORIGINAL 2.25L", 2, 3690.00, 7380.00],
+                    ["GASEOSA PASO DE LOS TOROS POMELO 1.5L", 2, 2490.00, 4980.00],
+                    ["AGUA SABORIZADA LEVITE NARANJA 1.5L", 3, 1690.00, 5070.00],
+                    ["LAVANDINA AYUDIN CLASICA 2 LT", 2, 2250.00, 4500.00],
+                    ["DETERGENTE ALA ULTRA LIMON 750ML", 2, 2190.00, 4380.00],
+                    ["JABON EN POLVO ALA MATIC 800G", 2, 3290.00, 6580.00],
+                    ["LIMPIADOR CREMOSO CIF BIOACTIVE 750G", 1, 2990.00, 2990.00],
+                    ["PAPEL HIGIENICO ELITE DOBLE HOJA 4X30M", 2, 3890.00, 7780.00],
+                    ["ROLLO DE COCINA SUSSEX CLASICO X 3 UN", 2, 3090.00, 6180.00],
+                    ["DESODORANTE DOVE ORIGINAL AEROSOL 150ML", 2, 3590.00, 7180.00],
+                    ["MAQUINA AFEITAR GILLETTE PRESTOBARBA X 2", 1, 3190.00, 3190.00],
+                    ["BANANA ECUADOR X KG", 1.85, 2290.00, 4236.50],
+                    ["MANZANA ROJA DELICIOSA X KG", 1.52, 2490.00, 3784.80],
+                    ["ZANAHORIA COMUN X KG", 1.25, 950.00, 1187.50],
+                    ["TOMATE REDONDO X KG", 1.48, 2190.00, 3241.20],
+                    ["CALDO KNORR GALLINA X 12 CUBOS", 1, 1650.00, 1650.00],
+                    ["GELATINA EXQUISITA FRUTILLA 40G", 2, 990.00, 1980.00],
+                    ["FLAN EXQUISITA VAINILLA 60G", 2, 1050.00, 2100.00],
+                    ["SERVILLETAS SUSSEX BLANCAS X 70 UN", 2, 1190.00, 2380.00],
+                    ["INSECTICIDA RAID MATA MOSCAS 360ML", 1, 3990.00, 3990.00],
+                    ["AJUSTE REDONDEO CENTAVOS", 1, -0.28, -0.28]
+                ]
+            },
+            {
+                id: "T3",
+                date: "03/05/2026",
+                isoDate: "2026-05-03",
+                invoice: "0315-00037048",
+                payment: "Cordobesa Visa",
+                total: 277019.33,
+                items: [
+                    ["ACEITE COCINERO GIRASOL X 1.5 LT", 2, 4999.00, 9998.00],
+                    ["LECHE LA SERENISIMA LARGA VIDA ENT 1L", 8, 1920.00, 15360.00],
+                    ["LECHE LA SERENISIMA LARGA VIDA DESC 1L", 4, 1920.00, 7680.00],
+                    ["LECHE CHOCOLATADA CINDOR 1 LT", 2, 3390.00, 6780.00],
+                    ["YOGUR SER BEBIBLE DURAZNO 900G", 2, 2890.00, 5780.00],
+                    ["MANTECA LA SERENISIMA 200G", 2, 3590.00, 7180.00],
+                    ["QUESO CREMOSO LA PAULINA FRACC X KG", 1.32, 10800.00, 14256.00],
+                    ["QUESO TYBO BARRA LA PAULINA FRACC X KG", 0.62, 13600.00, 8432.00],
+                    ["QUESO RALLADO LA SERENISIMA REGGIANITO 120G", 2, 3790.00, 7580.00],
+                    ["QUESO UNTABLE FINLANDIA CLASICO 300G", 2, 3590.00, 7180.00],
+                    ["JAMON COCIDO NATURAL PALADINI FRACC X KG", 0.56, 17800.00, 9968.00],
+                    ["MORTADELA BOCHA PALADINI FRACC X KG", 0.45, 11200.00, 5040.00],
+                    ["SALCHICHAS VIENA PALADINI X 6 UN", 3, 2190.00, 6570.00],
+                    ["HAMBURGUESAS PATY CLASICAS X 4 UN", 2, 4890.00, 9780.00],
+                    ["ATUN LA CAMPAGNOLA LOMOS AL NATURAL 170G", 3, 4190.00, 12570.00],
+                    ["CABALLA LA CAMPAGNOLA AL NATURAL 380G", 2, 3490.00, 6980.00],
+                    ["AZUCAR LEDESMA CLASICA 1 KG", 4, 1390.00, 5560.00],
+                    ["YERBA MATE TARAGUI TRADICIONAL 1 KG", 2, 4690.00, 9380.00],
+                    ["CAFE INSTANTANEO NESCAFE DOLCA 170G", 1, 8490.00, 8490.00],
+                    ["MATE COCIDO TARAGUI X 50 SAQUITOS", 1, 1990.00, 1990.00],
+                    ["HARINA PUREZA ULTRA REFINADA 0000 1 KG", 3, 1290.00, 3870.00],
+                    ["HARINA LEUDANTE BLANCAFLOR 1 KG", 2, 1550.00, 3100.00],
+                    ["ARROZ GALLO ORO LARGO FINO 1 KG", 3, 2390.00, 7170.00],
+                    ["FIDEOS MATARAZZO TALLARIN 500G", 3, 1490.00, 4470.00],
+                    ["FIDEOS MATARAZZO MOÑITOS 500G", 3, 1490.00, 4470.00],
+                    ["RAVIOLES MATARAZZO RICOTTA 500G", 2, 2690.00, 5380.00],
+                    ["PURE DE TOMATE ARCOR TETRA 520G", 4, 1190.00, 4760.00],
+                    ["ARVEJAS ARCOR REMOJADAS LATA 300G", 3, 1220.00, 3660.00],
+                    ["MAYONESA HELLMANNS CLASICA DOYPACK 475G", 2, 2590.00, 5180.00],
+                    ["ACEITUNAS VERDES NUCETE DOYPACK 180G", 2, 1890.00, 3780.00],
+                    ["GALLETITAS OREO ORIGINAL 118G", 4, 1490.00, 5960.00],
+                    ["GALLETITAS RUMBA AMOR 112G", 3, 1390.00, 4170.00],
+                    ["GALLETITAS CRIOLLITAS 300G", 2, 1790.00, 3580.00],
+                    ["ALFAJOR MILKA MOUSSE CHOCOLATE 42G", 4, 1390.00, 5560.00],
+                    ["DULCE DE LECHE LA SERENISIMA REPOSTERO 400G", 2, 3190.00, 6380.00],
+                    ["PAN LACTAL BIMBO INTEGRAL 550G", 2, 3790.00, 7580.00],
+                    ["GASEOSA COCA COLA SABOR ORIGINAL 2.25L", 3, 3890.00, 11670.00],
+                    ["GASEOSA FANTA NARANJA 2.25L", 2, 3690.00, 7380.00],
+                    ["JUGO CEPITA DEL VALLE NARANJA 1L", 3, 1890.00, 5670.00],
+                    ["LAVANDINA AYUDIN CLASICA 2 LT", 2, 2390.00, 4780.00],
+                    ["DETERGENTE MAGISTRAL LIMON 500ML", 2, 3090.00, 6180.00],
+                    ["JABON LIQUIDO SKIP BIO ENZIMAS 3 LT", 1, 12290.00, 12290.00],
+                    ["SUAVIZANTE COMFORT CLASICO 900ML", 1, 2890.00, 2890.00],
+                    ["LIMPIADOR LIQUIDO POETT BEBE 900ML", 2, 1890.00, 3780.00],
+                    ["PAPEL HIGIENICO HIGIENOL DOBLE HOJA 4X30M", 2, 3990.00, 7980.00],
+                    ["ROLLO DE COCINA SUSSEX CLASICO X 3 UN", 2, 3290.00, 6580.00],
+                    ["SHAMPOO SEDAL CERAMIDAS 340ML", 1, 4290.00, 4290.00],
+                    ["ACONDICIONADOR SEDAL CERAMIDAS 340ML", 1, 4290.00, 4290.00],
+                    ["CREMA DENTAL COLGATE TOTAL 12 90G", 2, 2990.00, 5980.00],
+                    ["HUEVOS BLANCOS GRANDES MAPLE X 30 UN", 1, 7200.00, 7200.00],
+                    ["PAPA NEGRA CEPILLADA X KG", 3.45, 1050.00, 3622.50],
+                    ["CEBOLLA COMUN X KG", 1.82, 950.00, 1729.00],
+                    ["NARANJA DE JUGO X KG", 2.35, 1190.00, 2796.50],
+                    ["PERCEPCION IIBB CORDOBA", 1, 1287.33, 1287.33]
+                ]
+            },
+            {
+                id: "T4",
+                date: "20/06/2026",
+                isoDate: "2026-06-20",
+                invoice: "0316-00040252",
+                payment: "Cordobesa Visa",
+                total: 283008.06,
+                items: [
+                    ["ACEITE CANUELAS GIRASOL X 1.5 LT", 2, 5149.00, 10298.00],
+                    ["ACEITE OLIVA COCINERO EV 500ML", 1, 10999.00, 10999.00],
+                    ["LECHE LA SERENISIMA LARGA VIDA ENT 1L", 6, 1980.00, 11880.00],
+                    ["LECHE LA SERENISIMA LARGA VIDA DESC 1L", 4, 1980.00, 7920.00],
+                    ["YOGUR LA SERENISIMA BEBIBLE FRUTILLA 900G", 2, 2990.00, 5980.00],
+                    ["MANTECA LA SERENISIMA 200G", 2, 3750.00, 7500.00],
+                    ["QUESO CREMOSO LA PAULINA FRACC X KG", 1.28, 11200.00, 14336.00],
+                    ["QUESO PATEGRAS SANDWICH LA PAULINA X KG", 0.54, 15400.00, 8316.00],
+                    ["QUESO RALLADO LA SERENISIMA REGGIANITO 120G", 2, 3950.00, 7900.00],
+                    ["QUESO UNTABLE CASANCREM CLASICO 290G", 2, 3490.00, 6980.00],
+                    ["JAMON COCIDO NATURAL PALADINI FRACC X KG", 0.50, 18400.00, 9200.00],
+                    ["SALAME MILAN PALADINI FRACC X KG", 0.32, 19800.00, 6336.00],
+                    ["ATUN LA CAMPAGNOLA LOMOS AL NATURAL 170G", 3, 4390.00, 13170.00],
+                    ["ATUN LA CAMPAGNOLA DESMENUZADO ACEITE 170G", 2, 2790.00, 5580.00],
+                    ["AZUCAR LEDESMA CLASICA 1 KG", 4, 1450.00, 5800.00],
+                    ["YERBA MATE PLAYADITO SUAVE 1 KG", 2, 5190.00, 10380.00],
+                    ["CAFE MOLIDO LA VIRGINIA CLASICO 500G", 1, 6990.00, 6990.00],
+                    ["CHOCOLATE AGUILA TAZA BARRA 150G", 2, 3290.00, 6580.00],
+                    ["HARINA PUREZA ULTRA REFINADA 0000 1 KG", 3, 1350.00, 4050.00],
+                    ["ARROZ GALLO ORO LARGO FINO 1 KG", 3, 2490.00, 7470.00],
+                    ["FIDEOS MATARAZZO TALLARIN 500G", 3, 1550.00, 4650.00],
+                    ["FIDEOS MATARAZZO TIRABUZON 500G", 3, 1550.00, 4650.00],
+                    ["ÑOQUIS MATARAZZO PAPA 500G", 2, 2590.00, 5180.00],
+                    ["PURE DE TOMATE ARCOR TETRA 520G", 4, 1250.00, 5000.00],
+                    ["TOMATE PERITA ARCOR LATA 400G", 2, 1690.00, 3380.00],
+                    ["CHOCLO AMARILLO ARCOR EN GRANOS 300G", 2, 1650.00, 3300.00],
+                    ["MAYONESA HELLMANNS CLASICA DOYPACK 475G", 2, 2690.00, 5380.00],
+                    ["GALLETITAS CHOCOLINAS 250G", 3, 2450.00, 7350.00],
+                    ["GALLETITAS TRAVIATA PACK X 3 303G", 2, 2150.00, 4300.00],
+                    ["BIZCOCHOS DON SATUR DULCES 200G", 3, 1290.00, 3870.00],
+                    ["MERMELADA ARCOR FRUTILLA FRASCO 454G", 1, 2890.00, 2890.00],
+                    ["DULCE DE LECHE LA SERENISIMA CLASICO 400G", 2, 3190.00, 6380.00],
+                    ["PAN LACTAL BIMBO BLANCO GRANDE 550G", 2, 3890.00, 7780.00],
+                    ["GASEOSA COCA COLA SABOR ORIGINAL 2.25L", 3, 3990.00, 11970.00],
+                    ["AGUA MINERAL VILLAVICENCIO S/GAS 2L", 4, 1450.00, 5800.00],
+                    ["VINO TINTO MALBEC TRUMPETER 750ML", 1, 8990.00, 8990.00],
+                    ["LAVANDINA AYUDIN CLASICA 2 LT", 2, 2490.00, 4980.00],
+                    ["DETERGENTE MAGISTRAL LIMON 500ML", 2, 3190.00, 6380.00],
+                    ["JABON LIQUIDO ARIEL CONCENTRADO 3 LT", 1, 12490.00, 12490.00],
+                    ["PAPEL HIGIENICO ELITE DOBLE HOJA 4X30M", 2, 4190.00, 8380.00],
+                    ["ROLLO DE COCINA SUSSEX CLASICO X 3 UN", 2, 3390.00, 6780.00],
+                    ["JABON DE TOCADOR DOVE ORIGINAL X 3 90G", 1, 4590.00, 4590.00],
+                    ["DESODORANTE REXONA MEN AEROSOL 150ML", 2, 3690.00, 7380.00],
+                    ["MANDARINA CRIOLLA X KG", 2.40, 1290.00, 3096.00],
+                    ["PAPA NEGRA CEPILLADA X KG", 3.10, 1120.00, 3472.00],
+                    ["PERCEPCION IIBB CORDOBA", 1, 1925.06, 1925.06]
+                ]
+            },
+            {
+                id: "T5",
+                date: "02/08/2026",
+                isoDate: "2026-08-02",
+                invoice: "0315-00042814",
+                payment: "MercadoPagoPoint",
+                total: 368480.70,
+                items: [
+                    ["ACEITE COCINERO GIRASOL X 1.5 LT", 3, 5099.00, 15297.00],
+                    ["LECHE LA SERENISIMA LARGA VIDA ENT 1L", 8, 2050.00, 16400.00],
+                    ["LECHE LA SERENISIMA LARGA VIDA DESC 1L", 6, 2050.00, 12300.00],
+                    ["LECHE CHOCOLATADA CINDOR 1 LT", 3, 3590.00, 10770.00],
+                    ["YOGUR SER BEBIBLE FRUTILLA 900G", 3, 3090.00, 9270.00],
+                    ["MANTECA LA SERENISIMA 200G", 3, 3890.00, 11670.00],
+                    ["QUESO CREMOSO LA PAULINA FRACC X KG", 1.56, 11600.00, 18096.00],
+                    ["QUESO TYBO BARRA LA PAULINA FRACC X KG", 0.85, 14200.00, 12070.00],
+                    ["QUESO ROQUEFORT EMPERADOR FRACC X KG", 0.34, 19500.00, 6630.00],
+                    ["QUESO RALLADO LA SERENISIMA REGGIANITO 120G", 3, 4090.00, 12270.00],
+                    ["QUESO UNTABLE CASANCREM CLASICO 290G", 2, 3590.00, 7180.00],
+                    ["JAMON COCIDO NATURAL PALADINI FRACC X KG", 0.65, 18900.00, 12285.00],
+                    ["BONDIOLA CURADA PALADINI FRACC X KG", 0.38, 22400.00, 8512.00],
+                    ["SALCHICHAS VIENA PALADINI X 12 UN", 2, 4190.00, 8380.00],
+                    ["HAMBURGUESAS PATY CLASICAS X 4 UN", 3, 5190.00, 15570.00],
+                    ["MILANESAS DE SOJA GRANJA DEL SOL X 4 UN", 2, 3890.00, 7780.00],
+                    ["ATUN LA CAMPAGNOLA LOMOS AL NATURAL 170G", 4, 4490.00, 17960.00],
+                    ["AZUCAR LEDESMA CLASICA 1 KG", 5, 1490.00, 7450.00],
+                    ["YERBA MATE TARAGUI TRADICIONAL 1 KG", 2, 4890.00, 9780.00],
+                    ["YERBA MATE PLAYADITO SUAVE 1 KG", 2, 5290.00, 10580.00],
+                    ["CAFE INSTANTANEO NESCAFE DOLCA 170G", 2, 8790.00, 17580.00],
+                    ["HARINA PUREZA ULTRA REFINADA 0000 1 KG", 4, 1390.00, 5560.00],
+                    ["ARROZ GALLO ORO LARGO FINO 1 KG", 4, 2590.00, 10360.00],
+                    ["FIDEOS MATARAZZO TALLARIN 500G", 4, 1590.00, 6360.00],
+                    ["FIDEOS MATARAZZO TIRABUZON 500G", 4, 1590.00, 6360.00],
+                    ["PURE DE TOMATE ARCOR TETRA 520G", 6, 1290.00, 7740.00],
+                    ["ARVEJAS ARCOR REMOJADAS LATA 300G", 4, 1290.00, 5160.00],
+                    ["MAYONESA HELLMANNS CLASICA DOYPACK 475G", 2, 2790.00, 5580.00],
+                    ["GALLETITAS OREO ORIGINAL 118G", 6, 1550.00, 9300.00],
+                    ["GALLETITAS CHOCOLINAS 250G", 3, 2550.00, 7650.00],
+                    ["ALFAJOR JORGITO CHOCOLATE X 6 UN", 2, 5290.00, 10580.00],
+                    ["DULCE DE LECHE LA SERENISIMA CLASICO 400G", 2, 3290.00, 6580.00],
+                    ["PAN LACTAL BIMBO BLANCO GRANDE 550G", 3, 3990.00, 11970.00],
+                    ["GASEOSA COCA COLA SABOR ORIGINAL 2.25L", 4, 4150.00, 16600.00],
+                    ["CERVEZA STELLA ARTOIS LATA 473ML", 6, 2190.00, 13140.00],
+                    ["LAVANDINA AYUDIN CLASICA 2 LT", 2, 2590.00, 5180.00],
+                    ["DETERGENTE MAGISTRAL LIMON 500ML", 2, 3290.00, 6580.00],
+                    ["JABON LIQUIDO SKIP BIO ENZIMAS 3 LT", 1, 12890.00, 12890.00],
+                    ["PAPEL HIGIENICO HIGIENOL DOBLE HOJA 4X30M", 3, 4290.00, 12870.00],
+                    ["ROLLO DE COCINA SUSSEX CLASICO X 3 UN", 2, 3490.00, 6980.00],
+                    ["HUEVOS BLANCOS GRANDES MAPLE X 30 UN", 1, 7600.00, 7600.00],
+                    ["PERCEPCION IIBB CORDOBA", 1, 2110.70, 2110.70]
+                ]
+            },
+            {
+                id: "T6",
+                date: "12/09/2026",
+                isoDate: "2026-09-12",
+                invoice: "0312-00046536",
+                payment: "Visa",
+                total: 222443.85,
+                items: [
+                    ["ACEITE COCINERO GIRASOL X 1.5 LT", 2, 5199.00, 10398.00],
+                    ["ACEITE OLIVA COCINERO EV 500ML", 1, 11999.00, 11999.00],
+                    ["ACEITE FRITOLIM COCINERO CLASICO 120G", 1, 3399.00, 3399.00],
+                    ["LECHE LA SERENISIMA LARGA VIDA ENT 1L", 6, 2090.00, 12540.00],
+                    ["LECHE LA SERENISIMA LARGA VIDA DESC 1L", 4, 2090.00, 8360.00],
+                    ["YOGUR SER BEBIBLE VAINILLA 900G", 2, 3190.00, 6380.00],
+                    ["MANTECA LA SERENISIMA 200G", 2, 3990.00, 7980.00],
+                    ["QUESO CREMOSO LA PAULINA FRACC X KG", 1.18, 11900.00, 14042.00],
+                    ["QUESO TYBO BARRA LA PAULINA FRACC X KG", 0.58, 14600.00, 8468.00],
+                    ["QUESO UNTABLE CASANCREM CLASICO 290G", 2, 3690.00, 7380.00],
+                    ["JAMON COCIDO NATURAL PALADINI FRACC X KG", 0.45, 19400.00, 8730.00],
+                    ["ATUN LA CAMPAGNOLA LOMOS AL NATURAL 170G", 3, 4590.00, 13770.00],
+                    ["AZUCAR LEDESMA CLASICA 1 KG", 3, 1520.00, 4560.00],
+                    ["YERBA MATE PLAYADITO SUAVE 1 KG", 2, 5390.00, 10780.00],
+                    ["HARINA PUREZA ULTRA REFINADA 0000 1 KG", 2, 1420.00, 2840.00],
+                    ["ARROZ GALLO ORO LARGO FINO 1 KG", 2, 2650.00, 5300.00],
+                    ["FIDEOS MATARAZZO TALLARIN 500G", 3, 1620.00, 4860.00],
+                    ["PURE DE TOMATE ARCOR TETRA 520G", 4, 1320.00, 5280.00],
+                    ["MAYONESA HELLMANNS CLASICA DOYPACK 475G", 1, 2890.00, 2890.00],
+                    ["GALLETITAS OREO ORIGINAL 118G", 3, 1590.00, 4770.00],
+                    ["GALLETITAS CRIOLLITAS 300G", 2, 1890.00, 3780.00],
+                    ["PAN LACTAL BIMBO BLANCO GRANDE 550G", 2, 4090.00, 8180.00],
+                    ["GASEOSA COCA COLA SABOR ORIGINAL 2.25L", 2, 4290.00, 8580.00],
+                    ["AGUA MINERAL VILLAVICENCIO S/GAS 2L", 4, 1550.00, 6200.00],
+                    ["LAVANDINA AYUDIN CLASICA 2 LT", 2, 2650.00, 5300.00],
+                    ["DETERGENTE MAGISTRAL LIMON 500ML", 2, 3390.00, 6780.00],
+                    ["LIMPIADOR LIQUIDO POETT LAVANDA 900ML", 2, 2090.00, 4180.00],
+                    ["PAPEL HIGIENICO ELITE DOBLE HOJA 4X30M", 2, 4390.00, 8780.00],
+                    ["ROLLO DE COCINA SUSSEX CLASICO X 3 UN", 2, 3590.00, 7180.00],
+                    ["CREMA DENTAL COLGATE TOTAL 12 90G", 2, 3190.00, 6380.00],
+                    ["PERCEPCION IIBB CORDOBA", 1, 2377.85, 2377.85]
+                ]
+            },
+            {
+                id: "T7",
+                date: "29/11/2026",
+                isoDate: "2026-11-29",
+                invoice: "0327-00048327",
+                payment: "MercadoPagoPoint",
+                total: 300792.00,
+                items: [
+                    ["ACEITE CANUELAS GIRASOL X 1.5 LT", 2, 5199.00, 10398.00],
+                    ["ACEITE OLIVA COCINERO EV 500ML", 1, 10699.00, 10699.00],
+                    ["ACEITE FRITOLIM OLIVA 120G", 1, 4249.00, 4249.00],
+                    ["LECHE LA SERENISIMA LARGA VIDA ENT 1L", 6, 2150.00, 12900.00],
+                    ["LECHE LA SERENISIMA LARGA VIDA DESC 1L", 4, 2150.00, 8600.00],
+                    ["LECHE CHOCOLATADA CINDOR 1 LT", 2, 3790.00, 7580.00],
+                    ["YOGUR SER BEBIBLE FRUTILLA 900G", 2, 3290.00, 6580.00],
+                    ["MANTECA LA SERENISIMA 200G", 2, 4150.00, 8300.00],
+                    ["QUESO CREMOSO LA PAULINA FRACC X KG", 1.35, 12300.00, 16605.00],
+                    ["QUESO TYBO BARRA LA PAULINA FRACC X KG", 0.64, 15100.00, 9664.00],
+                    ["QUESO RALLADO LA SERENISIMA REGGIANITO 120G", 2, 4290.00, 8580.00],
+                    ["QUESO UNTABLE CASANCREM CLASICO 290G", 2, 3790.00, 7580.00],
+                    ["JAMON COCIDO NATURAL PALADINI FRACC X KG", 0.52, 19900.00, 10348.00],
+                    ["SALAME MILAN PALADINI FRACC X KG", 0.34, 21500.00, 7310.00],
+                    ["ATUN LA CAMPAGNOLA LOMOS AL NATURAL 170G", 3, 4790.00, 14370.00],
+                    ["ATUN LA CAMPAGNOLA DESMENUZADO ACEITE 170G", 2, 2990.00, 5980.00],
+                    ["AZUCAR LEDESMA CLASICA 1 KG", 4, 1590.00, 6360.00],
+                    ["YERBA MATE TARAGUI TRADICIONAL 1 KG", 2, 5090.00, 10180.00],
+                    ["CAFE INSTANTANEO NESCAFE DOLCA 170G", 1, 9190.00, 9190.00],
+                    ["HARINA PUREZA ULTRA REFINADA 0000 1 KG", 3, 1490.00, 4470.00],
+                    ["ARROZ GALLO ORO LARGO FINO 1 KG", 3, 2750.00, 8250.00],
+                    ["FIDEOS MATARAZZO TALLARIN 500G", 3, 1690.00, 5070.00],
+                    ["FIDEOS MATARAZZO TIRABUZON 500G", 3, 1690.00, 5070.00],
+                    ["PURE DE TOMATE ARCOR TETRA 520G", 4, 1390.00, 5560.00],
+                    ["ARVEJAS ARCOR REMOJADAS LATA 300G", 3, 1350.00, 4050.00],
+                    ["MAYONESA HELLMANNS CLASICA DOYPACK 475G", 2, 2990.00, 5980.00],
+                    ["GALLETITAS OREO ORIGINAL 118G", 4, 1650.00, 6600.00],
+                    ["GALLETITAS CHOCOLINAS 250G", 2, 2690.00, 5380.00],
+                    ["ALFAJOR JORGITO CHOCOLATE X 6 UN", 1, 5590.00, 5590.00],
+                    ["DULCE DE LECHE LA SERENISIMA CLASICO 400G", 2, 3450.00, 6900.00],
+                    ["PAN LACTAL BIMBO BLANCO GRANDE 550G", 2, 4290.00, 8580.00],
+                    ["PAN DULCE ARCOR CON FRUTAS 400G", 2, 4490.00, 8980.00],
+                    ["BUDIN ARCOR VAINILLA 215G", 2, 2290.00, 4580.00],
+                    ["GASEOSA COCA COLA SABOR ORIGINAL 2.25L", 3, 4490.00, 13470.00],
+                    ["SIDRA REAL ETIQUETA BLANCA 720ML", 2, 3290.00, 6580.00],
+                    ["LAVANDINA AYUDIN CLASICA 2 LT", 2, 2750.00, 5500.00],
+                    ["DETERGENTE MAGISTRAL LIMON 500ML", 2, 3490.00, 6980.00],
+                    ["JABON LIQUIDO SKIP BIO ENZIMAS 3 LT", 1, 13490.00, 13490.00],
+                    ["PAPEL HIGIENICO HIGIENOL DOBLE HOJA 4X30M", 2, 4590.00, 9180.00],
+                    ["ROLLO DE COCINA SUSSEX CLASICO X 3 UN", 2, 3750.00, 7500.00],
+                    ["DESODORANTE REXONA MEN AEROSOL 150ML", 2, 3890.00, 7780.00],
+                    ["HUEVOS BLANCOS GRANDES MAPLE X 30 UN", 1, 7900.00, 7900.00],
+                    ["PERCEPCION IIBB CORDOBA", 1, 1879.00, 1879.00]
+                ]
+            }
+        ];
+
+        const STORAGE_KEY = "tadicor_custom_tickets_v2";
+        const SUPABASE_CONFIG_KEY = "tadicor_supabase_config_v1";
+        // Opcional: podés precargar URL y anonKey aquí si querés que ya vengan listos en el archivo
+        const PRELOADED_SUPABASE_CONFIG = {
+            url: "https://ivxvnyoygqehwobruise.supabase.co",
+            anonKey: ""
+        };
+
+        let allTickets = [];
+        let flatItems = [];
+        let selectedTicketId = "T1";
+        let supabaseClient = null;
+        let realtimeChannel = null;
+        let isRealtimeConnected = false;
+        let productChartInstance = null;
+        let monthlyChartInstance = null;
+        let categoryChartInstance = null;
+
+        const arsFormatter = new Intl.NumberFormat('es-AR', {
+            style: 'currency',
+            currency: 'ARS',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+
+        const numFormatter = new Intl.NumberFormat('es-AR', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 3
+        });
+
+        function formatARS(val) {
+            if (val === null || val === undefined || isNaN(val)) return "—";
+            return arsFormatter.format(val);
+        }
+
+        function showToast(message, type = "info") {
+            const container = document.getElementById("toast-container");
+            if (!container) return;
+
+            const styles = {
+                success: "bg-emerald-900/95 text-white border-emerald-500/60",
+                error: "bg-rose-900/95 text-white border-rose-500/60",
+                info: "bg-navy-900/95 text-white border-sky-400/50"
+            };
+
+            const toast = document.createElement("div");
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 transition-all duration-300 ${styles[type] || styles.info}`;
+            toast.textContent = String(message || "");
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = "0";
+                toast.style.transform = "translateY(8px)";
+                setTimeout(() => {
+                    if (toast.parentNode) toast.parentNode.removeChild(toast);
+                }, 300);
+            }, 3600);
+        }
+
+        function normalizeText(str) {
+            return String(str || "")
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^a-z0-9\s\.]/g, " ")
+                .replace(/\s+/g, " ")
+                .trim();
+        }
+
+        function categorizeProduct(desc) {
+            const n = normalizeText(desc);
+            if (n.includes("percepcion") || n.includes("redondeo")) return "Impuestos / Ajustes";
+            if (n.includes("aceite")) return "Aceites";
+            if (n.includes("leche") || n.includes("yogur") || n.includes("manteca") || n.includes("crema de leche") || n.includes("dulce de leche")) return "Lácteos";
+            if (n.includes("queso") || n.includes("jamon") || n.includes("salame") || n.includes("paleta") || n.includes("mortadela") || n.includes("bondiola") || n.includes("salchicha") || n.includes("hamburguesa")) return "Fiambres y Quesos";
+            if (n.includes("lavandina") || n.includes("detergente") || n.includes("jabon liquido") || n.includes("jabon en polvo") || n.includes("suavizante") || n.includes("limpiador") || n.includes("papel higienico") || n.includes("rollo de cocina") || n.includes("bolsas") || n.includes("esponja") || n.includes("insecticida") || n.includes("servilletas")) return "Limpieza y Hogar";
+            if (n.includes("shampoo") || n.includes("acondicionador") || n.includes("jabon de tocador") || n.includes("crema dental") || n.includes("desodorante") || n.includes("afeitar")) return "Perfumería";
+            if (n.includes("gaseosa") || n.includes("agua") || n.includes("jugo") || n.includes("cerveza") || n.includes("vino") || n.includes("sidra")) return "Bebidas";
+            if (n.includes("galletitas") || n.includes("alfajor") || n.includes("bizcochos") || n.includes("chocolate") || n.includes("mermelada") || n.includes("pan dulce") || n.includes("budin")) return "Galletas y Dulces";
+            if (n.includes("papa") || n.includes("cebolla") || n.includes("banana") || n.includes("manzana") || n.includes("zanahoria") || n.includes("tomate redondo") || n.includes("naranja") || n.includes("mandarina") || n.includes("huevos")) return "Frescos y Verdulería";
+            return "Almacén";
+        }
+
+        function loadAllData() {
+            let custom = [];
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) custom = JSON.parse(raw);
+            } catch (e) {
+                console.warn("Error leyendo tickets locales:", e);
+            }
+
+            // Unificar por ID para evitar duplicados entre BASE_TICKETS, custom locales o registros remotos
+            const ticketMap = new Map();
+            BASE_TICKETS.forEach(t => ticketMap.set(t.id, t));
+            if (Array.isArray(custom)) {
+                custom.forEach(t => {
+                    if (t && t.id) ticketMap.set(t.id, t);
+                });
+            }
+
+            allTickets = Array.from(ticketMap.values()).sort((a, b) => a.isoDate.localeCompare(b.isoDate));
+            flatItems = [];
+
+            allTickets.forEach(ticket => {
+                (ticket.items || []).forEach((row, idx) => {
+                    const [desc, qty, unitPrice, subtotal] = row;
+                    flatItems.push({
+                        uid: `${ticket.id}-${idx}`,
+                        ticketId: ticket.id,
+                        date: ticket.date,
+                        isoDate: ticket.isoDate,
+                        invoice: ticket.invoice,
+                        payment: ticket.payment,
+                        desc: desc,
+                        normDesc: normalizeText(desc),
+                        qty: Number(qty),
+                        unitPrice: Number(unitPrice),
+                        subtotal: Number(subtotal),
+                        category: categorizeProduct(desc)
+                    });
+                });
+            });
+        }
+
+        function getSavedCustomTickets() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveCustomTicketsLocally(ticketsArray) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(ticketsArray));
+            } catch (e) {
+                console.warn("No se pudo guardar en localStorage:", e);
+            }
+        }
+
+        // ====================================================================
+        // SUPABASE JS v2 + REALTIME (postgres_changes) + FALLBACK LOCAL
+        // ====================================================================
+        function getSupabaseConfig() {
+            try {
+                const raw = localStorage.getItem(SUPABASE_CONFIG_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    return {
+                        url: (parsed.url || "").trim(),
+                        anonKey: (parsed.anonKey || "").trim()
+                    };
+                }
+            } catch (e) {}
+            return {
+                url: (PRELOADED_SUPABASE_CONFIG.url || "").trim(),
+                anonKey: (PRELOADED_SUPABASE_CONFIG.anonKey || "").trim()
+            };
+        }
+
+        function updateRealtimeBadge(stateText, mode = "local") {
+            const badge = document.getElementById("realtime-status-badge");
+            const dot = document.getElementById("realtime-status-dot");
+            const label = document.getElementById("realtime-status-label");
+            const bannerDesc = document.getElementById("sync-banner-description");
+
+            if (!badge || !dot || !label) return;
+            label.textContent = stateText;
+
+            if (mode === "live") {
+                badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 hover:bg-emerald-500/30 transition-colors cursor-pointer";
+                dot.className = "w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse";
+                if (bannerDesc) bannerDesc.textContent = "Conectado en vivo con Supabase Realtime (tadicor_tickets). Los cambios aparecen al instante en ambos celulares.";
+            } else if (mode === "error") {
+                badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/40 hover:bg-rose-500/30 transition-colors cursor-pointer";
+                dot.className = "w-1.5 h-1.5 rounded-full bg-rose-400";
+                if (bannerDesc) bannerDesc.textContent = "Modo respaldo local activado por error o falta de conexión con Supabase. Podés reintentar desde 'Sincronizar ahora'.";
+            } else {
+                badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30 transition-colors cursor-pointer";
+                dot.className = "w-1.5 h-1.5 rounded-full bg-amber-400";
+                if (bannerDesc) bannerDesc.textContent = "Conectá Supabase para sincronizar en vivo entre tu celu y el de Vane, o usá Exportar/Importar JSON como respaldo manual.";
+            }
+        }
+
+        function setSupabaseModalError(msg) {
+            const box = document.getElementById("sb-error-box");
+            if (!box) return;
+            if (msg) {
+                box.textContent = msg;
+                box.classList.remove("hidden");
+            } else {
+                box.textContent = "";
+                box.classList.add("hidden");
+            }
+        }
+
+        function openSupabaseModal() {
+            const cfg = getSupabaseConfig();
+            document.getElementById("sb-url-input").value = cfg.url;
+            document.getElementById("sb-key-input").value = cfg.anonKey;
+            setSupabaseModalError("");
+            document.getElementById("supabase-modal").classList.remove("hidden");
+        }
+
+        function closeSupabaseModal() {
+            document.getElementById("supabase-modal").classList.add("hidden");
+        }
+
+        function mapTicketToDbRow(ticket) {
+            return {
+                id: ticket.id,
+                ticket_date: ticket.date,
+                iso_date: ticket.isoDate,
+                invoice: ticket.invoice || "",
+                payment: ticket.payment || "",
+                total: Number(ticket.total || 0),
+                items: ticket.items || [],
+                updated_at: new Date().toISOString()
+            };
+        }
+
+        function mapDbRowToTicket(row) {
+            return {
+                id: row.id,
+                date: row.ticket_date,
+                isoDate: row.iso_date,
+                invoice: row.invoice || "",
+                payment: row.payment || "",
+                total: Number(row.total || 0),
+                items: Array.isArray(row.items) ? row.items : []
+            };
+        }
+
+        async function teardownRealtime() {
+            isRealtimeConnected = false;
+            if (supabaseClient && realtimeChannel) {
+                try {
+                    await supabaseClient.removeChannel(realtimeChannel);
+                } catch (e) {}
+            }
+            realtimeChannel = null;
+        }
+
+        async function initSupabaseConnection(showFeedback = false) {
+            const cfg = getSupabaseConfig();
+            await teardownRealtime();
+
+            if (!cfg.url || !cfg.anonKey) {
+                supabaseClient = null;
+                updateRealtimeBadge("Local", "local");
+                return false;
+            }
+
+            if (!window.supabase || typeof window.supabase.createClient !== "function") {
+                const errMsg = "No se cargó la librería Supabase JS v2.";
+                setSupabaseModalError(errMsg);
+                updateRealtimeBadge("Error SDK", "error");
+                if (showFeedback) showToast(errMsg, "error");
+                return false;
+            }
+
+            try {
+                supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey, {
+                    realtime: { params: { eventsPerSecond: 10 } }
+                });
+
+                await syncNowFromSupabase(false);
+
+                realtimeChannel = supabaseClient
+                    .channel("tadicor_tickets_realtime_channel")
+                    .on(
+                        "postgres_changes",
+                        { event: "*", schema: "public", table: "tadicor_tickets" },
+                        (payload) => {
+                            try {
+                                handleRealtimeTicketChange(payload);
+                            } catch (err) {
+                                console.error("Error procesando evento Realtime:", err);
+                            }
+                        }
+                    )
+                    .subscribe((status) => {
+                        if (status === "SUBSCRIBED") {
+                            isRealtimeConnected = true;
+                            updateRealtimeBadge("En vivo", "live");
+                        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+                            isRealtimeConnected = false;
+                            updateRealtimeBadge("Sin Realtime", "error");
+                        }
+                    });
+
+                setSupabaseModalError("");
+                if (showFeedback) showToast("Conectado a Supabase y sincronizado.", "success");
+                return true;
+            } catch (err) {
+                const msg = `Error de conexión con Supabase: ${err.message || err}`;
+                setSupabaseModalError(msg);
+                updateRealtimeBadge("Error", "error");
+                if (showFeedback) showToast(msg, "error");
+                return false;
+            }
+        }
+
+        function handleRealtimeTicketChange(payload) {
+            if (!payload) return;
+            const eventType = payload.eventType;
+            const custom = getSavedCustomTickets();
+            const map = new Map();
+            custom.forEach(t => {
+                if (t && t.id) map.set(t.id, t);
+            });
+
+            if (eventType === "INSERT" || eventType === "UPDATE") {
+                if (payload.new && payload.new.id) {
+                    const mapped = mapDbRowToTicket(payload.new);
+                    // Si es uno de los 7 base, lo reflejamos también en caché local custom para mantener paridad
+                    map.set(mapped.id, mapped);
+                }
+            } else if (eventType === "DELETE") {
+                const deletedId = payload.old && payload.old.id;
+                if (deletedId) {
+                    map.delete(deletedId);
+                }
+            }
+
+            saveCustomTicketsLocally(Array.from(map.values()));
+            refreshAllViewsAfterDataChange();
+            showToast("Ticket actualizado en tiempo real desde Supabase.", "info");
+        }
+
+        function refreshAllViewsAfterDataChange() {
+            loadAllData();
+            performSearch(document.getElementById("search-input").value);
+            const statsVisible = !document.getElementById("view-stats").classList.contains("hidden");
+            const ticketsVisible = !document.getElementById("view-tickets").classList.contains("hidden");
+            if (statsVisible) renderStatisticsSection();
+            if (ticketsVisible) renderTicketsSection();
+        }
+
+        async function syncNowFromSupabase(notify = true) {
+            if (!supabaseClient) {
+                const cfg = getSupabaseConfig();
+                if (!cfg.url || !cfg.anonKey) {
+                    if (notify) showToast("Configurá primero la URL y anon key de Supabase.", "info");
+                    return false;
+                }
+                return await initSupabaseConnection(notify);
+            }
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from("tadicor_tickets")
+                    .select("*")
+                    .order("iso_date", { ascending: true });
+
+                if (error) throw error;
+
+                const remoteTickets = (data || []).map(mapDbRowToTicket);
+                saveCustomTicketsLocally(remoteTickets);
+                refreshAllViewsAfterDataChange();
+                setSupabaseModalError("");
+                updateRealtimeBadge(isRealtimeConnected ? "En vivo" : "Sincronizado", "live");
+                if (notify) showToast(`Sincronizado (${remoteTickets.length} ticket(s) en nube).`, "success");
+                return true;
+            } catch (err) {
+                const msg = `No se pudo sincronizar con Supabase (usando caché local): ${err.message || err}`;
+                setSupabaseModalError(msg);
+                updateRealtimeBadge("Sin conexión", "error");
+                if (notify) showToast(msg, "error");
+                return false;
+            }
+        }
+
+        async function seedBaseTicketsToSupabase() {
+            if (!supabaseClient) {
+                const ok = await initSupabaseConnection(false);
+                if (!ok) {
+                    setSupabaseModalError("Primero guardá una URL y anon key válidas para sembrar en Supabase.");
+                    return;
+                }
+            }
+
+            const btn = document.getElementById("seed-base-btn");
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = "Sembrando...";
+            }
+
+            try {
+                // Verificar si la tabla ya tiene registros para no sobrescribir datos en vivo
+                const { data: existingRows, error: checkError } = await supabaseClient
+                    .from("tadicor_tickets")
+                    .select("id")
+                    .limit(1);
+
+                if (checkError) throw checkError;
+
+                if (existingRows && existingRows.length > 0) {
+                    setSupabaseModalError("La tabla tadicor_tickets ya contiene registros. No se sobrescribió para proteger los datos actuales.");
+                    showToast("La tabla ya tiene tickets cargados.", "info");
+                    return;
+                }
+
+                const rowsToInsert = BASE_TICKETS.map(mapTicketToDbRow);
+                const { error: insertError } = await supabaseClient
+                    .from("tadicor_tickets")
+                    .upsert(rowsToInsert, { onConflict: "id" });
+
+                if (insertError) throw insertError;
+
+                saveCustomTicketsLocally(BASE_TICKETS);
+                refreshAllViewsAfterDataChange();
+                setSupabaseModalError("");
+                showToast("7 tickets base sembrados en Supabase.", "success");
+            } catch (err) {
+                const msg = `Error al sembrar tickets base: ${err.message || err}`;
+                setSupabaseModalError(msg);
+                showToast(msg, "error");
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = "Sembrar 7 tickets base en Supabase";
+                }
+            }
+        }
+
+        async function saveSupabaseConfigAndConnect() {
+            const url = document.getElementById("sb-url-input").value.trim();
+            const anonKey = document.getElementById("sb-key-input").value.trim();
+
+            if (!url || !anonKey) {
+                setSupabaseModalError("Completá tanto la URL del proyecto como la Anon Public Key.");
+                return;
+            }
+
+            try {
+                localStorage.setItem(SUPABASE_CONFIG_KEY, JSON.stringify({ url, anonKey }));
+            } catch (e) {}
+
+            const connected = await initSupabaseConnection(true);
+            if (connected) {
+                closeSupabaseModal();
+            }
+        }
+
+        async function clearSupabaseConfig() {
+            try {
+                localStorage.removeItem(SUPABASE_CONFIG_KEY);
+            } catch (e) {}
+            await teardownRealtime();
+            supabaseClient = null;
+            document.getElementById("sb-url-input").value = "";
+            document.getElementById("sb-key-input").value = "";
+            setSupabaseModalError("");
+            updateRealtimeBadge("Local", "local");
+            showToast("Configuración de Supabase eliminada. Modo local activo.", "info");
+        }
+        async function parseAndAddTicket() {
+            const dateInput = document.getElementById("new-ticket-date").value.trim();
+            const metaInput = document.getElementById("new-ticket-meta").value.trim();
+            const rawText = document.getElementById("new-ticket-raw").value.trim();
+
+            if (!rawText) {
+                showToast("Pegá primero el texto del ticket.", "error");
+                return;
+            }
+
+            let dateStr = dateInput;
+            let isoDate = "";
+            const dateMatch = dateStr.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+            if (dateMatch) {
+                isoDate = `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`;
+            } else {
+                const today = new Date();
+                const dd = String(today.getDate()).padStart(2, "0");
+                const mm = String(today.getMonth() + 1).padStart(2, "0");
+                const yyyy = today.getFullYear();
+                dateStr = `${dd}/${mm}/${yyyy}`;
+                isoDate = `${yyyy}-${mm}-${dd}`;
+            }
+
+            const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            const parsedItems = [];
+            const lineRegex = /^(.+?)\s+(\d+(?:[.,]\d+)?)\s+\$?\s*(\d{1,3}(?:\.\d{3})*(?:,\d{2})|\d+(?:\.\d{2})?)\s+\$?\s*(\d{1,3}(?:\.\d{3})*(?:,\d{2})|\d+(?:\.\d{2})?)$/;
+
+            const parseArNumber = (str) => {
+                if (str.includes(",")) {
+                    return parseFloat(str.replace(/\./g, "").replace(",", "."));
+                }
+                return parseFloat(str);
+            };
+
+            lines.forEach(line => {
+                const m = line.match(lineRegex);
+                if (m) {
+                    const desc = m[1].trim().toUpperCase();
+                    const qty = parseArNumber(m[2]);
+                    const unit = parseArNumber(m[3]);
+                    const sub = parseArNumber(m[4]);
+                    if (!isNaN(qty) && !isNaN(unit) && !isNaN(sub)) {
+                        parsedItems.push([desc, qty, unit, sub]);
+                    }
+                }
+            });
+
+            if (parsedItems.length === 0) {
+                showToast("Formato no reconocido. Usá: PRODUCTO CANTIDAD UNITARIO SUBTOTAL", "error");
+                return;
+            }
+
+            const total = parsedItems.reduce((acc, r) => acc + r[3], 0);
+            const parts = metaInput.split("·").map(s => s.trim());
+            const newTicket = {
+                id: "CUSTOM_" + Date.now(),
+                date: dateStr,
+                isoDate: isoDate,
+                invoice: parts[0] || "MANUAL",
+                payment: parts[1] || "Tarjeta / MP",
+                total: Number(total.toFixed(2)),
+                items: parsedItems
+            };
+
+            const custom = getSavedCustomTickets();
+            custom.push(newTicket);
+            saveCustomTicketsLocally(custom);
+
+            loadAllData();
+            selectedTicketId = newTicket.id;
+            document.getElementById("new-ticket-raw").value = "";
+            renderTicketsSection();
+            performSearch(document.getElementById("search-input").value);
+
+            if (supabaseClient) {
+                try {
+                    const { error } = await supabaseClient
+                        .from("tadicor_tickets")
+                        .upsert(mapTicketToDbRow(newTicket), { onConflict: "id" });
+                    if (error) throw error;
+                    showToast(`Ticket guardado y sincronizado (${formatARS(total)}).`, "success");
+                } catch (err) {
+                    showToast(`Guardado local; falló envío a Supabase: ${err.message || err}`, "error");
+                }
+            } else {
+                showToast(`Ticket guardado localmente (${formatARS(total)}).`, "success");
+            }
+        }
+
+        function resetCustomTickets() {
+            localStorage.removeItem(STORAGE_KEY);
+            loadAllData();
+            selectedTicketId = "T1";
+            renderTicketsSection();
+            performSearch(document.getElementById("search-input").value);
+            showToast("Se restauraron los 7 tickets locales.", "info");
+        }
+
+        function switchTab(tabName) {
+            ["search", "stats", "tickets"].forEach(t => {
+                const view = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`tab-btn-${t}`);
+                if (t === tabName) {
+                    view.classList.remove("hidden");
+                    btn.className = "px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-sky-500 text-white shadow-sm flex items-center gap-1";
+                } else {
+                    view.classList.add("hidden");
+                    btn.className = "px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-navy-800/70 flex items-center gap-1";
+                }
+            });
+
+            if (tabName === "stats") {
+                renderStatisticsSection();
+            } else if (tabName === "tickets") {
+                renderTicketsSection();
+            }
+        }
+
+        // ====================================================================
+        // BUSCADOR GÓNDOLA: ÚLTIMOS 3 PRECIOS POR PRODUCTO / VARIANTE
+        // ====================================================================
+        function quickSearch(term) {
+            const input = document.getElementById("search-input");
+            // Si toca "papel", buscamos tanto papel higiénico como rollo de cocina
+            input.value = term === "papel" ? "papel" : term;
+            performSearch(input.value);
+        }
+
+        function clearSearch() {
+            const input = document.getElementById("search-input");
+            input.value = "";
+            performSearch("aceite");
+            input.focus();
+        }
+
+        function performSearch(rawQuery) {
+            const inputVal = document.getElementById("search-input").value;
+            const clearBtn = document.getElementById("clear-search-btn");
+            if (inputVal.trim().length > 0) {
+                clearBtn.classList.remove("hidden");
+            } else {
+                clearBtn.classList.add("hidden");
+            }
+
+            const effectiveQuery = normalizeText(rawQuery) || "aceite";
+            const statusText = document.getElementById("search-status-text");
+
+            let matched = [];
+            if (effectiveQuery === "papel") {
+                matched = flatItems.filter(i =>
+                    i.category !== "Impuestos / Ajustes" &&
+                    (i.normDesc.includes("papel higienico") || i.normDesc.includes("rollo de cocina"))
+                );
+                statusText.textContent = `Resultados para "Papel / Rollo"`;
+            } else {
+                const tokens = effectiveQuery.split(" ").filter(Boolean);
+                matched = flatItems.filter(item => {
+                    if (item.category === "Impuestos / Ajustes") return false;
+                    return tokens.every(tok => item.normDesc.includes(tok));
+                });
+                statusText.textContent = `Resultados para "${inputVal.trim() || "aceite"}"`;
+            }
+
+            renderLastThreeCards(matched);
+            renderProductChart(matched);
+        }
+
+        function renderLastThreeCards(matched) {
+            const container = document.getElementById("product-cards-container");
+            const emptyState = document.getElementById("search-empty-state");
+            const chartCard = document.getElementById("trend-chart-card");
+
+            if (matched.length === 0) {
+                container.innerHTML = "";
+                emptyState.classList.remove("hidden");
+                chartCard.classList.add("hidden");
+                return;
+            }
+
+            emptyState.classList.add("hidden");
+            chartCard.classList.remove("hidden");
+
+            // Agrupar por descripción exacta de producto y ordenar por fecha más reciente
+            const groups = {};
+            matched.forEach(item => {
+                if (!groups[item.desc]) groups[item.desc] = [];
+                groups[item.desc].push(item);
+            });
+
+            // Ordenar las tarjetas poniendo primero los productos comprados más recientemente
+            const sortedGroups = Object.entries(groups).map(([desc, records]) => {
+                const descRecords = [...records].sort((a, b) => b.isoDate.localeCompare(a.isoDate));
+                return {
+                    desc,
+                    category: descRecords[0].category,
+                    latestDate: descRecords[0].isoDate,
+                    totalPurchases: descRecords.length,
+                    lastThree: descRecords.slice(0, 3)
+                };
+            }).sort((a, b) => b.latestDate.localeCompare(a.latestDate) || b.totalPurchases - a.totalPurchases);
+
+            container.innerHTML = sortedGroups.map(group => {
+                const r1 = group.lastThree[0]; // Más reciente (#1)
+                const r2 = group.lastThree[1]; // Anterior (#2)
+                const r3 = group.lastThree[2]; // Previo (#3)
+
+                // Variación #1 vs #2
+                let badge1 = "";
+                if (r1 && r2 && r2.unitPrice > 0) {
+                    const pct1 = ((r1.unitPrice - r2.unitPrice) / r2.unitPrice) * 100;
+                    if (pct1 > 0.05) {
+                        badge1 = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800 border border-rose-200 tabular-nums">+${pct1.toFixed(1)}% vs ant.</span>`;
+                    } else if (pct1 < -0.05) {
+                        badge1 = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200 tabular-nums">${pct1.toFixed(1)}% vs ant.</span>`;
+                    } else {
+                        badge1 = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 tabular-nums">Sin cambio</span>`;
+                    }
+                } else {
+                    badge1 = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800">Único registro</span>`;
+                }
+
+                // Variación #2 vs #3
+                let badge2 = "";
+                if (r2 && r3 && r3.unitPrice > 0) {
+                    const pct2 = ((r2.unitPrice - r3.unitPrice) / r3.unitPrice) * 100;
+                    if (pct2 > 0.05) {
+                        badge2 = `<span class="text-[11px] font-bold text-rose-600 tabular-nums">+${pct2.toFixed(1)}%</span>`;
+                    } else if (pct2 < -0.05) {
+                        badge2 = `<span class="text-[11px] font-bold text-emerald-600 tabular-nums">${pct2.toFixed(1)}%</span>`;
+                    } else {
+                        badge2 = `<span class="text-[11px] font-semibold text-slate-400">0%</span>`;
+                    }
+                }
+
+                // Bloque Registro #2
+                const slot2HTML = r2 ? `
+                    <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 flex flex-col justify-between">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">#2 Anterior</span>
+                            ${badge2}
+                        </div>
+                        <div class="text-lg sm:text-xl font-extrabold text-slate-800 mt-1 tabular-nums">${formatARS(r2.unitPrice)}</div>
+                        <div class="text-xs text-slate-500 mt-0.5 font-medium tabular-nums">${r2.date} · Cant: ${numFormatter.format(r2.qty)}</div>
+                    </div>
+                ` : `
+                    <div class="bg-slate-50/50 rounded-xl p-3 border border-dashed border-slate-200 flex flex-col justify-center items-center text-center">
+                        <span class="text-[11px] font-semibold text-slate-400">Sin registro #2</span>
+                    </div>
+                `;
+
+                // Bloque Registro #3
+                const slot3HTML = r3 ? `
+                    <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 flex flex-col justify-between">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">#3 Previo</span>
+                            <span class="text-[11px] text-slate-400">Base</span>
+                        </div>
+                        <div class="text-lg sm:text-xl font-extrabold text-slate-700 mt-1 tabular-nums">${formatARS(r3.unitPrice)}</div>
+                        <div class="text-xs text-slate-500 mt-0.5 font-medium tabular-nums">${r3.date} · Cant: ${numFormatter.format(r3.qty)}</div>
+                    </div>
+                ` : `
+                    <div class="bg-slate-50/50 rounded-xl p-3 border border-dashed border-slate-200 flex flex-col justify-center items-center text-center">
+                        <span class="text-[11px] font-semibold text-slate-400">Sin registro #3</span>
+                    </div>
+                `;
+
+                return `
+                    <article class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+                        <!-- Encabezado Producto -->
+                        <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
+                            <div>
+                                <h3 class="text-sm sm:text-base font-extrabold text-navy-900 leading-snug">${group.desc}</h3>
+                                <span class="inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                                    ${group.category} · ${group.totalPurchases} compra${group.totalPurchases > 1 ? "s" : ""} en total
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Grilla Últimos 3 Precios -->
+                        <div class="mt-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2.5 sm:gap-3">
+                            <!-- #1 Más Reciente (Destacado para leer rápido en góndola) -->
+                            <div class="sm:col-span-6 bg-sky-50/80 rounded-xl p-3.5 border-2 border-sky-400 flex flex-col justify-between">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-extrabold uppercase tracking-wider text-navy-900 flex items-center gap-1.5">
+                                        <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                                        Último Precio (#1)
+                                    </span>
+                                    ${badge1}
+                                </div>
+                                <div class="text-2xl sm:text-3xl font-black text-navy-950 mt-1.5 tabular-nums tracking-tight">
+                                    ${formatARS(r1.unitPrice)}
+                                </div>
+                                <div class="text-xs font-semibold text-navy-800 mt-1 tabular-nums">
+                                    Comprado el ${r1.date} · Cant: ${numFormatter.format(r1.qty)}
+                                </div>
+                            </div>
+
+                            <!-- #2 y #3 -->
+                            <div class="sm:col-span-6 grid grid-cols-2 gap-2.5">
+                                ${slot2HTML}
+                                ${slot3HTML}
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join("");
+        }
+
+        function renderProductChart(matched) {
+            const ctx = document.getElementById("productPriceChart").getContext("2d");
+            if (productChartInstance) productChartInstance.destroy();
+            if (matched.length === 0) return;
+
+            const asc = [...matched].sort((a, b) => a.isoDate.localeCompare(b.isoDate));
+            const allDates = [...new Set(asc.map(i => i.date))];
+            const variants = [...new Set(asc.map(i => i.desc))];
+
+            const palette = ["#0EA5E9", "#0F2942", "#10B981", "#F59E0B", "#6366F1", "#EC4899"];
+            const datasets = variants.map((variantName, idx) => {
+                const color = palette[idx % palette.length];
+                return {
+                    label: variantName.length > 26 ? variantName.slice(0, 24) + "…" : variantName,
+                    data: allDates.map(d => {
+                        const found = asc.find(i => i.date === d && i.desc === variantName);
+                        return found ? found.unitPrice : null;
+                    }),
+                    borderColor: color,
+                    backgroundColor: color + "22",
+                    borderWidth: 2.5,
+                    pointRadius: 4.5,
+                    spanGaps: true,
+                    tension: 0.25
+                };
+            });
+
+            productChartInstance = new Chart(ctx, {
+                type: "line",
+                data: { labels: allDates, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: "index", intersect: false },
+                    plugins: {
+                        legend: {
+                            position: "bottom",
+                            labels: { boxWidth: 10, font: { size: 11, family: "Inter" } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: c => c.parsed.y !== null ? `${c.dataset.label}: ${formatARS(c.parsed.y)}` : null
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            grid: { color: "#F1F5F9" },
+                            ticks: {
+                                font: { size: 10 },
+                                callback: v => "$" + v.toLocaleString("es-AR")
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 10 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ====================================================================
+        // SECCIÓN 2: ESTADÍSTICAS Y CANASTA
+        // ====================================================================
+        function renderStatisticsSection() {
+            const totalSpent = allTickets.reduce((acc, t) => acc + t.total, 0);
+            const avgTicket = totalSpent / allTickets.length;
+
+            let maxT = allTickets[0];
+            let minT = allTickets[0];
+            allTickets.forEach(t => {
+                if (t.total > maxT.total) maxT = t;
+                if (t.total < minT.total) minT = t;
+            });
+
+            document.getElementById("stat-total-spent").textContent = formatARS(totalSpent);
+            document.getElementById("stat-avg-ticket").textContent = formatARS(avgTicket);
+            document.getElementById("stat-max-ticket").textContent = formatARS(maxT.total);
+            document.getElementById("stat-max-ticket-date").textContent = `${maxT.date} · ${maxT.invoice}`;
+            document.getElementById("stat-min-ticket").textContent = formatARS(minT.total);
+            document.getElementById("stat-min-ticket-date").textContent = `${minT.date} · ${minT.invoice}`;
+
+            const validItems = flatItems.filter(i => i.category !== "Impuestos / Ajustes");
+            renderMonthlySpendChart();
+            renderCategoryChart(validItems);
+            renderBasketInflation(validItems);
+        }
+
+        function renderMonthlySpendChart() {
+            const ctx = document.getElementById("monthlySpendChart").getContext("2d");
+            if (monthlyChartInstance) monthlyChartInstance.destroy();
+
+            monthlyChartInstance = new Chart(ctx, {
+                type: "bar",
+                data: {
+                    labels: allTickets.map(t => t.date),
+                    datasets: [{
+                        label: "Total Ticket",
+                        data: allTickets.map(t => t.total),
+                        backgroundColor: "#1B4965",
+                        hoverBackgroundColor: "#0EA5E9",
+                        borderRadius: 8,
+                        barPercentage: 0.6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: c => `Total: ${formatARS(c.parsed.y)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: "#F1F5F9" },
+                            ticks: {
+                                font: { size: 10 },
+                                callback: v => "$" + (v / 1000).toFixed(0) + "k"
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 10 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderCategoryChart(validItems) {
+            const ctx = document.getElementById("categoryChart").getContext("2d");
+            if (categoryChartInstance) categoryChartInstance.destroy();
+
+            const catTotals = {};
+            validItems.forEach(item => {
+                catTotals[item.category] = (catTotals[item.category] || 0) + item.subtotal;
+            });
+
+            const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+            const colors = ["#0F2942", "#0EA5E9", "#1B4965", "#38BDF8", "#10B981", "#6366F1", "#F59E0B", "#64748B", "#94A3B8"];
+
+            categoryChartInstance = new Chart(ctx, {
+                type: "doughnut",
+                data: {
+                    labels: sortedCats.map(c => c[0]),
+                    datasets: [{
+                        data: sortedCats.map(c => c[1]),
+                        backgroundColor: colors.slice(0, sortedCats.length),
+                        borderWidth: 2,
+                        borderColor: "#ffffff"
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: "60%",
+                    plugins: {
+                        legend: {
+                            position: "right",
+                            labels: { boxWidth: 10, font: { size: 10, family: "Inter" } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: c => ` ${c.label}: ${formatARS(c.parsed)}`
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderBasketInflation(validItems) {
+            const grouped = {};
+            validItems.forEach(item => {
+                if (!grouped[item.desc]) grouped[item.desc] = [];
+                grouped[item.desc].push(item);
+            });
+
+            const recurrent = [];
+            Object.entries(grouped).forEach(([desc, list]) => {
+                if (list.length >= 2) {
+                    list.sort((a, b) => a.isoDate.localeCompare(b.isoDate));
+                    const first = list[0];
+                    const last = list[list.length - 1];
+                    if (first.isoDate !== last.isoDate && first.unitPrice > 0) {
+                        const pct = ((last.unitPrice - first.unitPrice) / first.unitPrice) * 100;
+                        recurrent.push({
+                            desc,
+                            firstPrice: first.unitPrice,
+                            firstDate: first.date,
+                            lastPrice: last.unitPrice,
+                            lastDate: last.date,
+                            pct
+                        });
+                    }
+                }
+            });
+
+            recurrent.sort((a, b) => b.pct - a.pct);
+
+            const avgInf = recurrent.length > 0
+                ? recurrent.reduce((acc, r) => acc + r.pct, 0) / recurrent.length
+                : 0;
+            document.getElementById("basket-avg-inflation").textContent = `Suba promedio: +${avgInf.toFixed(1)}%`;
+
+            const tbody = document.getElementById("inflation-table-body");
+            tbody.innerHTML = recurrent.map(r => {
+                const badgeClass = r.pct > 15
+                    ? "bg-rose-50 text-rose-700 border-rose-200"
+                    : r.pct > 0
+                    ? "bg-amber-50 text-amber-800 border-amber-200"
+                    : "bg-emerald-50 text-emerald-700 border-emerald-200";
+                return `
+                    <tr class="hover:bg-slate-50 cursor-pointer" onclick="jumpToProductSearch('${r.desc.replace(/'/g, "\\'")}')">
+                        <td class="py-2.5 px-4">
+                            <div class="font-semibold text-slate-800 text-xs">${r.desc}</div>
+                            <div class="text-[10px] text-slate-400">${r.firstDate} → ${r.lastDate}</div>
+                        </td>
+                        <td class="py-2.5 px-3 text-right text-xs text-slate-500 tabular-nums">${formatARS(r.firstPrice)}</td>
+                        <td class="py-2.5 px-3 text-right text-xs font-bold text-navy-900 tabular-nums">${formatARS(r.lastPrice)}</td>
+                        <td class="py-2.5 px-4 text-right whitespace-nowrap">
+                            <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold border tabular-nums ${badgeClass}">
+                                ${r.pct > 0 ? "+" : ""}${r.pct.toFixed(1)}%
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        function jumpToProductSearch(desc) {
+            switchTab("search");
+            quickSearch(desc);
+        }
+
+        // ====================================================================
+        // SECCIÓN 3: VISOR DE TICKETS, CARGA Y SINCRONIZACIÓN JSON
+        // ====================================================================
+        function renderTicketsSection() {
+            const listEl = document.getElementById("tickets-list");
+            if (!allTickets.some(t => t.id === selectedTicketId) && allTickets.length > 0) {
+                selectedTicketId = allTickets[0].id;
+            }
+
+            listEl.innerHTML = allTickets.map((t, index) => {
+                const isSelected = t.id === selectedTicketId;
+                return `
+                    <button
+                        onclick="selectTicket('${t.id}')"
+                        class="w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between gap-2 ${
+                            isSelected
+                                ? "bg-navy-900 text-white border-navy-900 shadow-sm"
+                                : "bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200"
+                        }"
+                    >
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-bold ${isSelected ? "text-sky-300" : "text-navy-800"}">#${index + 1} · ${t.date}</span>
+                                <span class="text-[10px] px-1.5 py-0.5 rounded ${isSelected ? "bg-navy-800 text-slate-200" : "bg-white text-slate-500 border border-slate-200"}">
+                                    ${t.invoice}
+                                </span>
+                            </div>
+                            <div class="text-[11px] mt-0.5 ${isSelected ? "text-slate-300" : "text-slate-500"}">
+                                ${t.payment}
+                            </div>
+                        </div>
+                        <div class="text-right font-extrabold text-xs sm:text-sm tabular-nums">
+                            ${formatARS(t.total)}
+                        </div>
+                    </button>
+                `;
+            }).join("");
+
+            renderSelectedTicketItems();
+        }
+
+        function selectTicket(id) {
+            selectedTicketId = id;
+            renderTicketsSection();
+        }
+
+        function renderSelectedTicketItems() {
+            const ticket = allTickets.find(t => t.id === selectedTicketId);
+            if (!ticket) return;
+
+            const idx = allTickets.findIndex(t => t.id === selectedTicketId);
+            document.getElementById("ticket-detail-title").textContent = `Ticket #${idx + 1} — ${ticket.date}`;
+            document.getElementById("ticket-detail-badge").textContent = ticket.invoice;
+            document.getElementById("ticket-detail-subtitle").textContent = `Pago: ${ticket.payment}`;
+            document.getElementById("ticket-detail-total").textContent = formatARS(ticket.total);
+
+            const filterText = normalizeText(document.getElementById("ticket-filter-input").value);
+            const itemsToShow = filterText
+                ? ticket.items.filter(row => normalizeText(row[0]).includes(filterText))
+                : ticket.items;
+
+            const tbody = document.getElementById("ticket-detail-body");
+            tbody.innerHTML = itemsToShow.map(row => {
+                const [desc, qty, unit, sub] = row;
+                return `
+                    <tr class="hover:bg-slate-50 cursor-pointer" onclick="jumpToProductSearch('${desc.replace(/'/g, "\\'")}')">
+                        <td class="py-2.5 px-4 font-medium text-slate-800 text-xs">${desc}</td>
+                        <td class="py-2.5 px-3 text-right text-xs text-slate-600 tabular-nums">${numFormatter.format(qty)}</td>
+                        <td class="py-2.5 px-4 text-right text-xs font-bold text-navy-900 tabular-nums">${formatARS(unit)}</td>
+                        <td class="py-2.5 px-4 text-right text-xs text-slate-700 tabular-nums">${formatARS(sub)}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        // Exportar / Importar JSON para sincronizar con Vane
+        function exportSyncJSON() {
+            const customRaw = localStorage.getItem(STORAGE_KEY) || "[]";
+            const blob = new Blob([customRaw], { type: "application/json;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.setAttribute("download", "tadicor_cris_vane_respaldo.json");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast("Respaldo JSON listo para enviar a Vane.", "success");
+        }
+
+        function importSyncJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (!Array.isArray(imported)) throw new Error("Formato inválido");
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(imported));
+                    loadAllData();
+                    renderTicketsSection();
+                    performSearch(document.getElementById("search-input").value);
+                    showToast(`Sincronizado: ${imported.length} ticket(s) adicional(es) cargados.`, "success");
+                } catch (err) {
+                    showToast("No se pudo leer el archivo JSON.", "error");
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = "";
+        }
+
+        function exportAllDataCSV() {
+            const rows = [
+                ["Fecha", "Factura", "Medio Pago", "Producto", "Categoria", "Cantidad", "Precio Unitario", "Subtotal"],
+                ...flatItems.map(i => [
+                    i.date,
+                    i.invoice,
+                    i.payment,
+                    i.desc,
+                    i.category,
+                    i.qty.toString().replace(".", ","),
+                    i.unitPrice.toFixed(2).replace(".", ","),
+                    i.subtotal.toFixed(2).replace(".", ",")
+                ])
+            ];
+            const csvContent = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
+            const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.setAttribute("download", "tadicor_historial_2026.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast("CSV completo descargado.", "success");
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            loadAllData();
+            const searchInput = document.getElementById("search-input");
+            searchInput.addEventListener("input", (e) => {
+                performSearch(e.target.value);
+            });
+            performSearch("aceite");
+            initSupabaseConnection(false);
+        });
+    </script>
+</body>
+</html>
